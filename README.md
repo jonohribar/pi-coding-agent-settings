@@ -1,16 +1,25 @@
 # pi-coding-agent-settings
 
-Personal Pi coding agent configuration: the `settings.json` package list, agent instructions, and per-extension config used on every Pi machine. This README captures every extension the config depends on and every external binary one of them calls, so a new machine comes up complete instead of silently missing a tool.
+Personal Pi coding agent configuration. This repository contains package selections, model providers, language-server settings, trusted projects, skills, local extensions, and runtime state.
 
 ## Setup
 
-```bash
-git clone https://github.com/jonohribar/pi-coding-agent-settings.git ~/.pi/agent
-```
+1. Install Pi (and Node.js. The configured `pi-cymbal` package requires Node.js 22.19.0 or newer.)
+  ```bash
+  curl -fsSL https://pi.dev/install.sh | sh
+  ```
+  or Windows
+  ```cmd
+  powershell -c "irm https://pi.dev/install.ps1 | iex"
+  ```
+2. Clone this repository to the Pi agent directory (`~/.pi/agent` on Unix or `%USERPROFILE%\.pi\agent` on Windows):
+  ```bash
+  git clone https://github.com/jonohribar/pi-coding-agent-settings.git ~/.pi/agent
+  ```
+3. Restart Pi or run `/reload` after configuration changes.
 
-The repo's `settings.json` already lists the extension packages. Make sure they are installed, then add the binaries the wrapped packages call on `PATH`. Restart Pi (or `/reload`) afterwards.
 
-### 1. Packages
+## Configured packages
 
 ```bash
 pi install npm:pi-cymbal                      # code navigation
@@ -30,21 +39,20 @@ pi install npm:@abix5/pi-beads                 # beads_* task tracking
 pi install git:github.com/elpapi42/pi-fork     # fork tool for child investigation
 ```
 
-### 2. Binaries
+## External tools
 
-Three packages wrap a CLI on `PATH`. Install the matching one, or their tools quietly do nothing.
+Some packages call a separate command-line tool. Install it and put it on `PATH`.
 
-**beads** needs `bd`:
+### Beads
 
 ```bash
 brew install beads            # macOS / Linux (Homebrew core)
 # NixOS:  nix profile install nixpkgs#beads
 bd version
 ```
+Each project tracked by Beads also needs a `.beads/` directory. Run `/beads-init` or `bd init` in that project.
 
-Each repo you track tasks in also needs a `.beads/` directory. Run `/beads-init` in it (or `bd init`). Until that exists the `beads_*` tools refuse.
-
-**rtk-optimizer** needs `rtk`:
+### RTK
 
 ```bash
 brew install rtk              # macOS / Linux
@@ -52,35 +60,39 @@ brew install rtk              # macOS / Linux
 rtk --version
 ```
 
-`pi-rtk-optimizer` calls `rtk rewrite` ([rtk-ai/rtk](https://github.com/rtk-ai/rtk)). Without it, commands run unchanged and output compaction still works; only the rewrite feature needs `rtk`. Check with `/rtk verify`.
+Run `/rtk verify` to check whether Pi can find it.
 
-**cymbal** needs `cymbal`:
+### Cymbal
 
 ```bash
 brew install cymbal           # macOS / Linux
 # Arch:  yay -S cymbal
 cymbal --version              # pi-cymbal pins v0.17.0
 ```
+Put `cymbal` on `PATH` or set `CYMBAL_BIN` to its absolute path.
 
-`pi-cymbal` maps the `cymbal_*` tools to the [cymbal CLI](https://github.com/1broseidon/cymbal). It must be on `PATH`, or set `CYMBAL_BIN` to its absolute path.
+## Language servers
 
-### 3. Language servers
-
-The `lsp_*` tools need a language server; none is bundled or auto-installed.
+The `lsp_*` tools need a language server; none are bundled or auto-installed.
 
 ```bash
 /lsp install <serverId>       # e.g. vtsls (TS), pyright (Python)
 ```
 
-Supported: vtsls, pyright, yamlls, jsonls (npm), gopls (go), rust-analyzer / jdtls (GitHub release).
+The clangd entry points to:
 
-### 4. Optional extras
+```text
+C:\Program Files\Microchip\xc32\v6.00\bin\xc32-clangd.exe
+```
 
-| Need | Add |
-| --- | --- |
-| Video frames / thumbnails (pi-web-access) | `brew install ffmpeg yt-dlp` |
-| Curator UI in browser on Linux (pi-web-access) | `xdg-utils` (`apt`/`dnf`/`pacman`) |
-| Localized rpiv UI | peer `@juicesharp/rpiv-i18n` |
-| Full icon set (open-tui / atelier) | a Nerd Font |
-| Notification sound (pi-notify) | `PI_NOTIFY_SOUND_CMD` |
-| tmux notifications (pi-notify) | `set -g allow-passthrough on` |
+## Provider and trust settings
+
+- `models.json` points Ollama at `http://127.0.0.1:11434/v1`. Change the address if Ollama runs on another host.
+
+## Optional extras
+
+| Need | Tool or setting |
+|------|-----------------|
+| Video frames or thumbnails in pi-web-access | `ffmpeg` and `yt-dlp` |
+| Browser UI on Linux in pi-web-access | `xdg-utils` |
+| Localized rpiv UI | Peer package `@juicesharp/rpiv-i18n` |

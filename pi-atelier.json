@@ -1,4 +1,5 @@
 {
   "showSidebarToolNames": true,
-  "nerdFont": true
+  "nerdFont": true,
+  "showFooter": true
 }

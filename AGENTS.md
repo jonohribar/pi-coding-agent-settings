@@ -10,8 +10,8 @@ Understand first, change surgically, verify narrowly. Avoid unnecessary complexi
 3. Testability
 4. Scalability
 
-- Make changes only when explicitly requested or authorised.
-- Add comments only to explain non-obvious reasoning. Never restate code or narrate edits.
+- If the user’s request does not clearly authorize a specific change, describe the proposed change and ask for approval before editing.
+- Add comments only to explain non-obvious reasoning. Never restate code or narrate edits. But prioritize the commenting style of the codebase and maintain consistency with existing comment conventions.
 - Prefer functional, maintainable code over unnecessary abstractions.
 - Keep document structure and terminology consistent.
 
@@ -22,3 +22,9 @@ Understand first, change surgically, verify narrowly. Avoid unnecessary complexi
 - Answer questions before making changes or running implementation commands.
 - When responding to feedback or analysis, explicitly state whether you agree or disagree before explaining your response.
 - Do not use emojis in commits, issues, PR comments, or code.
+
+# Admin
+
+- Record unexpected Pi, subagent, workflow, or tool failures in Beads for later administrative review.
+
+
