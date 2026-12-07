@@ -43,6 +43,15 @@ pi install git:github.com/elpapi42/pi-fork     # fork tool for child investigati
 
 Some packages call a separate command-line tool. Install it and put it on `PATH`.
 
+```bash
+cd ~/.pi/agent/npm/
+npm install-scripts ls
+npm install-scripts approve --all
+npm rebuild
+```
+
+Three packages wrap a CLI on `PATH`. Install the matching one, or their tools quietly do nothing.
+
 ### Beads
 
 ```bash
@@ -96,3 +105,4 @@ C:\Program Files\Microchip\xc32\v6.00\bin\xc32-clangd.exe
 | Video frames or thumbnails in pi-web-access | `ffmpeg` and `yt-dlp` |
 | Browser UI on Linux in pi-web-access | `xdg-utils` |
 | Localized rpiv UI | Peer package `@juicesharp/rpiv-i18n` |
+
