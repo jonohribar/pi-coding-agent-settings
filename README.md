@@ -25,6 +25,30 @@ Personal Pi coding agent configuration. This repository contains package selecti
 pi update --all
 ```
 
+## Skills
+
+Third-party skills are vendored into `skills/` so every machine loads the same set from this repository. Pi scans `<agent-dir>/skills` before `~/.agents/skills`, so `~/.agents/skills` is deliberately left absent: duplicate names are shadowed and reported as startup warnings.
+
+`.agents-skills-lock.json` records the source repository and commit for each vendored skill. It is the source of truth; the table below lists only the sources so it stays correct after updates.
+
+| Source | Skills |
+|---|---|
+| `mattpocock/skills` | 27 |
+| `vercel-labs/skills` | 1 (`find-skills`) |
+
+Refresh from upstream (keeping the vendored set up to date):
+
+```bash
+mkdir -p ~/.agents && cp .agents-skills-lock.json ~/.agents/.skill-lock.json
+npx skills install -g -y        # restore the tracked set
+npx skills update -g -y         # take upstream updates
+cp -R ~/.agents/skills/. skills/
+cp ~/.agents/.skill-lock.json .agents-skills-lock.json
+rm -rf ~/.agents/skills ~/.agents/.skill-lock.json
+```
+
+Review the diff before committing. Skill text reaches the model with full tool permissions.
+
 ## External tools
 
 Some packages call a separate command-line tool. Install it and put it on `PATH`.

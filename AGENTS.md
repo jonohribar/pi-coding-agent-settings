@@ -11,7 +11,7 @@ Understand first, change surgically, verify narrowly. Avoid unnecessary complexi
 4. Scalability
 
 - If the user’s request does not clearly authorize a specific change, describe the proposed change and ask for approval before editing.
-- Add comments only to explain non-obvious reasoning. Never restate code or narrate edits. But prioritize the commenting style of the codebase and maintain consistency with existing comment conventions.
+- Add comments only to explain non-obvious reasoning, or to summarise a non-trivial block so the reader need not read it (a Block Summary). Never narrate edits line by line. The pruning rule is in skills/delete-comment. But prioritize the commenting style of the codebase and maintain consistency with existing comment conventions.
 - Prefer functional, maintainable code over unnecessary abstractions.
 - Keep document structure and terminology consistent.
 
