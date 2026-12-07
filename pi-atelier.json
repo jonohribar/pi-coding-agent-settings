@@ -1,10 +1,15 @@
 {
   "showSidebarToolNames": false,
   "nerdFont": true,
+  "showFooter": false,
   "sidebarStyle": "framed",
   "preset": "custom",
-  "density": "compact",
+  "density": "comfortable",
   "segmentLayout": [
+    {
+      "id": "pi",
+      "visible": false
+    },
     {
       "id": "brand",
       "visible": false
@@ -15,11 +20,11 @@
     },
     {
       "id": "metrics",
-      "visible": true
+      "visible": false
     },
     {
       "id": "performance",
-      "visible": false
+      "visible": true
     },
     {
       "id": "context",
@@ -42,7 +47,17 @@
       "visible": true
     }
   ],
+  "hiddenFooterFields": [
+    "input",
+    "output",
+    "cache",
+    "cost"
+  ],
   "sidebarPanelLayout": [
+    {
+      "id": "session",
+      "visible": true
+    },
     {
       "id": "agent",
       "visible": true
@@ -81,9 +96,9 @@
     },
     {
       "id": "tools",
-      "visible": true
+      "visible": false
     }
   ],
-  "showFooter": false
+  "completionNotifications": true,
+  "sessionRecapModel": "openrouter/openrouter/free"
 }
-

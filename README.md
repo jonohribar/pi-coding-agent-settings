@@ -22,21 +22,7 @@ Personal Pi coding agent configuration. This repository contains package selecti
 ## Configured packages
 
 ```bash
-pi install npm:pi-cymbal                      # code navigation
-pi install npm:pi-lsp-adapter                 # language-server support
-pi install npm:pi-web-access                  # web search / fetch
-pi install npm:pi-atelier                     # sidebar + status-rail UI
-pi install npm:pi-notify                      # notification on agent end
-pi install npm:pi-open-tui                    # alternative TUI
-pi install npm:pi-subagents                   # subagent delegation
-pi install npm:pi-blackhole                   # context compaction (experimental)
-pi install npm:@ff-labs/pi-fff                # fast find / grep
-pi install npm:@narumitw/pi-plan-mode          # /plan planning mode
-pi install npm:@juicesharp/rpiv-ask-user-question   # structured questions
-pi install npm:@juicesharp/rpiv-todo           # /todos task tracking
-pi install npm:pi-rtk-optimizer                # rtk rewrite + output compaction
-pi install npm:@abix5/pi-beads                 # beads_* task tracking
-pi install git:github.com/elpapi42/pi-fork     # fork tool for child investigation
+pi update --all
 ```
 
 ## External tools
