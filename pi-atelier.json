@@ -1,10 +1,10 @@
 {
   "showSidebarToolNames": false,
-  "nerdFont": true,
-  "showFooter": false,
+  "nerdFont": false,
+  "showFooter": true,
   "sidebarStyle": "framed",
   "preset": "custom",
-  "density": "comfortable",
+  "density": "compact",
   "segmentLayout": [
     {
       "id": "pi",
@@ -24,11 +24,11 @@
     },
     {
       "id": "performance",
-      "visible": true
+      "visible": false
     },
     {
       "id": "context",
-      "visible": true
+      "visible": false
     },
     {
       "id": "model",
@@ -44,15 +44,10 @@
     },
     {
       "id": "menu",
-      "visible": true
+      "visible": false
     }
   ],
-  "hiddenFooterFields": [
-    "input",
-    "output",
-    "cache",
-    "cost"
-  ],
+  "hiddenFooterFields": [],
   "sidebarPanelLayout": [
     {
       "id": "session",

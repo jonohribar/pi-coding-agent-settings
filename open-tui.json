@@ -1,13 +1,14 @@
 {
   "enabled": true,
   "header": false,
-  "inlineFooter": false,
+  "inlineFooter": true,
   "copyButtons": true,
   "settingsLanguage": "en",
   "cursorStyle": "block",
   "icons": {
     "mode": "auto"
   },
+  "footerCwdFormat": "auto",
   "footerSegments": {
     "cwd": false,
     "hostname": false,

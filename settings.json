@@ -20,7 +20,9 @@
     "npm:@ff-labs/pi-fff",
     "npm:pi-blackhole",
     "npm:pi-open-tui",
-    "npm:pi-context-view"
+    "npm:pi-context-view",
+    "npm:pi-show-diffs",
+    "npm:pi-diff-widget"
   ],
   "defaultThinkingLevel": "high",
   "hideThinkingBlock": true,
@@ -91,7 +93,8 @@
     "{\"source\":\"npm:pi-web-access\",\"scope\":\"user\"}": "0.48.0",
     "{\"source\":\"npm:pi-atelier\",\"scope\":\"user\"}": "0.22.0",
     "{\"source\":\"npm:pi-blackhole\",\"scope\":\"user\"}": "0.5.20",
-    "{\"source\":\"npm:pi-open-tui\",\"scope\":\"user\"}": "0.4.9",
-    "{\"source\":\"npm:pi-context-view\",\"scope\":\"user\"}": "0.9.1"
+    "{\"source\":\"npm:pi-open-tui\",\"scope\":\"user\"}": "0.4.10",
+    "{\"source\":\"npm:pi-context-view\",\"scope\":\"user\"}": "0.9.1",
+    "{\"source\":\"npm:pi-diff-widget\",\"scope\":\"user\"}": "0.3.1"
   }
 }
