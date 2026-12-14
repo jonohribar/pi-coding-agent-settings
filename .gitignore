@@ -8,6 +8,10 @@ models-store.json
 # Extension artifacts
 pi-blackhole/
 pi-web-access/
+web-search-cache/
+
+# Pi runtime artifacts
+crashes.json
 git/
 bin/
 lsp/
@@ -17,6 +21,7 @@ missions/
 
 # Secrets
 auth.json
+secrets/
 
 # PC specific settings
 trust.json
@@ -26,3 +31,6 @@ lsp.json
 models.json         
 ## I think this is throwaway from previous extension
 run-history.jsonl   
+# Python bytecode from skill scripts
+__pycache__/
+*.pyc

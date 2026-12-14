@@ -1,0 +1,36 @@
+#!/bin/sh
+# Interpreter-agnostic launcher for atl.py.
+#
+# POSIX sh only, so it behaves the same in Git Bash, dash, bash, and zsh.
+# Invoke as `sh atl ...`; the file needs no executable bit and no LF shebang.
+#
+# Each candidate is *executed*, not merely looked up: on Windows a `python3` stub sits on
+# PATH that prints an App Execution Alias error and exits non-zero, so `command -v` alone
+# selects a broken interpreter.
+
+set -eu
+
+script_dir=$(cd "$(dirname "$0")" && pwd)
+
+# try LABEL [ARGS...]: succeed only if the interpreter runs and is Python 3.8+.
+# Prints the argv to use on success.
+try() {
+    label=$1
+    shift
+    command -v "$label" >/dev/null 2>&1 || return 1
+    "$@" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 8) else 1)' >/dev/null 2>&1 || return 1
+    printf '%s' "$*"
+}
+
+if interpreter=$(try python3 python3); then :
+elif interpreter=$(try python python); then :
+elif interpreter=$(try py py -3); then :
+elif interpreter=$(try py py); then :
+else
+    echo "atl: no working Python 3.8+ interpreter (tried python3, python, py)" >&2
+    exit 127
+fi
+
+# Word splitting is intended: interpreter may be "py -3".
+# shellcheck disable=SC2086
+exec $interpreter "$script_dir/atl.py" "$@"

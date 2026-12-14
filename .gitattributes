@@ -1,0 +1,5 @@
+# These files are executed on Linux and macOS as well as Windows.
+# A CRLF checkout breaks a POSIX shebang and `sh` parsing, so pin LF.
+*.sh text eol=lf
+*.py text eol=lf
+skills/atlassian/scripts/atl text eol=lf
