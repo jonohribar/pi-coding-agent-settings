@@ -369,5 +369,77 @@ class PageFormatTests(unittest.TestCase):
             self.assertIn(needle, rendered, needle)
 
 
+class RepositorySlugTests(unittest.TestCase):
+    config = atl.Config("e", "t", "s", atl.DEFAULT_JIRA_HOST, atl.DEFAULT_CONFLUENCE_HOST)
+
+    def slug(self, value):
+        return atl._repository_slug(self.config, value)
+
+    def test_workspace_qualified_passes_through(self):
+        self.assertEqual(self.slug("ws/repo"), "ws/repo")
+
+    def test_bare_name_takes_the_workspace(self):
+        self.assertEqual(self.slug("repo"), f"{atl.DEFAULT_BITBUCKET_WORKSPACE}/repo")
+
+    def test_clone_urls_from_both_protocols(self):
+        self.assertEqual(self.slug("git@ssh.bitbucket.org:ws/repo.git"), "ws/repo")
+        self.assertEqual(self.slug("https://bitbucket.org/ws/repo.git"), "ws/repo")
+
+    def test_missing_repository_says_how_to_supply_one(self):
+        with self.assertRaises(SystemExit) as caught:
+            self.slug("")
+        self.assertIn("BITBUCKET_REPOSITORY", str(caught.exception))
+
+
+class PullRequestFormatTests(unittest.TestCase):
+    pr = {
+        "id": 195, "title": "PFRXS-1279", "state": "OPEN",
+        "author": {"display_name": "Ada"},
+        "created_on": "2026-12-14T04:07:24.335662+00:00",
+        "source": {"branch": {"name": "feature"}},
+        "destination": {"branch": {"name": "develop"}},
+        "comment_count": 2, "task_count": 0,
+        "participants": [{"user": {"display_name": "Grace"}, "role": "REVIEWER",
+                           "state": "changes_requested", "approved": False}],
+        "description": "Adds a text library",
+    }
+    diffstat = [
+        {"new": {"path": "src/lib/text/text.c"}, "status": "added",
+         "lines_added": 400, "lines_removed": 0},
+        {"new": {"path": "src/apps/log/log.c"}, "status": "modified",
+         "lines_added": 85, "lines_removed": 38},
+    ]
+
+    def test_record_carries_the_review_verdict(self):
+        rendered = atl.format_pull_request(self.pr, self.diffstat)
+        for needle in ("#195 PFRXS-1279", "branch:     feature -> develop",
+                       "files:      2 (+485 -38)",
+                       "reviewer:   Grace - changes_requested, not approved",
+                       "## Description", "Adds a text library"):
+            self.assertIn(needle, rendered, needle)
+
+    def test_diffstat_totals_and_aligns(self):
+        rendered = atl.format_diffstat(self.diffstat)
+        self.assertIn("   485     38  total     2 files", rendered)
+        self.assertIn("src/lib/text/text.c", rendered)
+
+    def test_replies_follow_their_parent(self):
+        comments = [
+            {"id": 2, "parent": {"id": 1}, "content": {"raw": "agreed"},
+             "user": {"display_name": "Grace"}},
+            {"id": 1, "content": {"raw": "stale comment?"}, "user": {"display_name": "Grace"},
+             "inline": {"path": "src/apps/log/log.c", "to": 74}},
+        ]
+        rendered = atl.format_pr_comments(comments)
+        self.assertLess(rendered.index("comment 1"), rendered.index("comment 2"))
+        self.assertIn("src/apps/log/log.c:74", rendered)
+        self.assertIn("\n    agreed", rendered)
+
+    def test_comment_with_a_deleted_parent_still_prints(self):
+        comments = [{"id": 7, "parent": {"id": 6}, "content": {"raw": "orphan"},
+                     "user": {"display_name": "Grace"}}]
+        self.assertIn("orphan", atl.format_pr_comments(comments))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

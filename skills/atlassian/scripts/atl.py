@@ -1,7 +1,10 @@
-"""Read Jira and Confluence Cloud issues and pages from the command line.
+"""Read Jira and Confluence Cloud issues and pages, and Bitbucket Cloud pull requests.
 
-Read-only. Uses an Atlassian API token over basic auth. Standard library only, so it
+Read-only. Uses Atlassian API tokens over basic auth. Standard library only, so it
 runs the same on Windows (Git Bash), Linux, and macOS with any Python 3.8+.
+
+Bitbucket needs its own token. A Jira/Confluence API token carries no Bitbucket scopes,
+and api.bitbucket.org answers it 401 "API Token provided has no Bitbucket scopes".
 """
 
 from __future__ import annotations
@@ -22,6 +25,8 @@ from html.parser import HTMLParser
 DEFAULT_JIRA_HOST = "medlogicalinnovationsjira.atlassian.net"
 DEFAULT_CONFLUENCE_HOST = "medlogicalinnovationsconfluence.atlassian.net"
 DEFAULT_SPACE = "PFRXDDD"
+DEFAULT_BITBUCKET_API = "https://api.bitbucket.org/2.0"
+DEFAULT_BITBUCKET_WORKSPACE = "medlogicalinnovations"
 TIMEOUT_SECONDS = 60
 
 
@@ -30,12 +35,17 @@ TIMEOUT_SECONDS = 60
 # ---------------------------------------------------------------------------
 
 class Config:
-    def __init__(self, email, token, token_source, jira_host, confluence_host):
+    def __init__(self, email, token, token_source, jira_host, confluence_host,
+                 bitbucket_token=None, bitbucket_token_source=None,
+                 bitbucket_workspace=None):
         self.email = email
         self.token = token
         self.token_source = token_source
         self.jira_host = jira_host
         self.confluence_host = confluence_host
+        self.bitbucket_token = bitbucket_token
+        self.bitbucket_token_source = bitbucket_token_source
+        self.bitbucket_workspace = bitbucket_workspace or DEFAULT_BITBUCKET_WORKSPACE
 
 
 def _config_file_candidates():
@@ -100,8 +110,34 @@ def _resolve_token():
     )
 
 
+def _resolve_bitbucket_token():
+    """Return (token, source), or (None, None) so Jira-only use still loads.
+
+    Same resolution order as the Atlassian token, under its own name: Bitbucket scopes live
+    on a different token, so this never falls back to ATLASSIAN_TOKEN.
+    """
+    if os.environ.get("BITBUCKET_TOKEN"):
+        return os.environ["BITBUCKET_TOKEN"], "env:BITBUCKET_TOKEN"
+
+    command = os.environ.get("BITBUCKET_TOKEN_CMD")
+    if command:
+        result = subprocess.run(command, shell=True, capture_output=True, text=True)
+        if result.returncode != 0:
+            raise SystemExit(f"BITBUCKET_TOKEN_CMD failed: {result.stderr.strip()}")
+        return result.stdout.strip(), "cmd:BITBUCKET_TOKEN_CMD"
+
+    for path in _config_file_candidates():
+        if not os.path.exists(path):
+            continue
+        token = _parse_env_file(path).get("BITBUCKET_TOKEN")
+        if token:
+            return token, path
+    return None, None
+
+
 def load_config():
     token, source = _resolve_token()
+    bitbucket_token, bitbucket_source = _resolve_bitbucket_token()
     email = os.environ.get("ATLASSIAN_EMAIL") or os.environ.get("JIRA_EMAIL") or _configured_email()
     if not email:
         raise SystemExit(
@@ -118,6 +154,9 @@ def load_config():
         confluence_host=_normalise_host(
             os.environ.get("ATLASSIAN_CONFLUENCE_HOST") or DEFAULT_CONFLUENCE_HOST
         ),
+        bitbucket_token=bitbucket_token,
+        bitbucket_token_source=bitbucket_source,
+        bitbucket_workspace=os.environ.get("BITBUCKET_WORKSPACE") or DEFAULT_BITBUCKET_WORKSPACE,
     )
 
 
@@ -157,14 +196,14 @@ def save_config(email, token):
 # HTTP
 # ---------------------------------------------------------------------------
 
-def _auth_header(config):
-    raw = f"{config.email}:{config.token}".encode("utf-8")
+def _auth_header(config, token=None):
+    raw = f"{config.email}:{token or config.token}".encode("utf-8")
     return "Basic " + base64.b64encode(raw).decode("ascii")
 
 
-def request(config, url, method="GET", body=None, accept="application/json"):
+def request(config, url, method="GET", body=None, accept="application/json", token=None):
     headers = {
-        "Authorization": _auth_header(config),
+        "Authorization": _auth_header(config, token),
         "Accept": accept,
         "User-Agent": "pi-atlassian-skill/1",
     }
@@ -998,6 +1037,200 @@ def command_search(config, options):
 
 
 # ---------------------------------------------------------------------------
+# Bitbucket Cloud
+# ---------------------------------------------------------------------------
+
+def bitbucket_url(config, path):
+    return f"{DEFAULT_BITBUCKET_API}{path}"
+
+
+def _bitbucket_token(config):
+    if not config.bitbucket_token:
+        raise SystemExit(
+            "No Bitbucket token found. Bitbucket Cloud needs its own API token: a Jira or\n"
+            "  Confluence token carries no Bitbucket scopes and is refused with 401. Add to\n"
+            "  ~/.pi/agent/secrets/atlassian.env:\n"
+            "    BITBUCKET_TOKEN=<token with read:account, read:repository:bitbucket,\n"
+            "                     read:pullrequest:bitbucket, read:workspace:bitbucket>"
+        )
+    return config.bitbucket_token
+
+
+def bitbucket_request(config, path, accept="application/json"):
+    return request(config, bitbucket_url(config, path), accept=accept,
+                   token=_bitbucket_token(config))
+
+
+def bitbucket_pages(config, path):
+    """Follow `next` links to the end. Caller sets pagelen; the API default is 10."""
+    items = []
+    url = bitbucket_url(config, path)
+    token = _bitbucket_token(config)
+    while url:
+        page = request(config, url, token=token)
+        items.extend(page.get("values") or [])
+        url = page.get("next")
+    return items
+
+
+def _repository_slug(config, repository):
+    """Accept `workspace/repo`, a bare `repo`, or a clone URL from either protocol."""
+    value = (repository or os.environ.get("BITBUCKET_REPOSITORY") or "").strip()
+    if not value:
+        raise SystemExit(
+            "bb needs --repo workspace/repo, or BITBUCKET_REPOSITORY in the environment"
+        )
+    if value.startswith("git@"):
+        value = value.split(":", 1)[-1]
+    elif "://" in value:
+        value = urllib.parse.urlparse(value).path
+    value = value.strip("/")
+    if value.endswith(".git"):
+        value = value[: -len(".git")]
+    if "/" not in value:
+        value = f"{config.bitbucket_workspace}/{value}"
+    return value
+
+
+def _format_iso(value):
+    """The API sends microseconds; a header line only needs the minute."""
+    return (value or "")[:16].replace("T", " ")
+
+
+def format_pull_request(pr, diffstat):
+    author = (pr.get("author") or {}).get("display_name", "?")
+    source = ((pr.get("source") or {}).get("branch") or {}).get("name", "?")
+    destination = ((pr.get("destination") or {}).get("branch") or {}).get("name", "?")
+    lines = [
+        f"#{pr.get('id')} {pr.get('title', '')}",
+        "",
+        f"state:      {pr.get('state')}",
+        f"author:     {author}",
+        f"created:    {_format_iso(pr.get('created_on'))}",
+        f"updated:    {_format_iso(pr.get('updated_on'))}",
+        f"branch:     {source} -> {destination}",
+        f"comments:   {pr.get('comment_count', 0)}    tasks: {pr.get('task_count', 0)}",
+    ]
+    if diffstat:
+        added = sum(item.get("lines_added", 0) for item in diffstat)
+        removed = sum(item.get("lines_removed", 0) for item in diffstat)
+        lines.append(f"files:      {len(diffstat)} (+{added} -{removed})")
+    for participant in pr.get("participants") or []:
+        user = participant.get("user") or {}
+        state = participant.get("state") or ""
+        approved = "approved" if participant.get("approved") else "not approved"
+        name = user.get("display_name", "?")
+        lines.append(f"reviewer:   {name} - {state}, {approved}")
+    description = (pr.get("description") or "").strip()
+    if description:
+        lines.extend(["", "## Description", "", description])
+    return "\n".join(lines)
+
+
+def _comment_lines(comment, indent=""):
+    author = (comment.get("user") or {}).get("display_name", "?")
+    inline = comment.get("inline") or {}
+    where = ""
+    if inline.get("path"):
+        where = f"  {inline['path']}:{inline.get('to') or inline.get('from') or '?'}"
+    lines = [
+        f"{indent}--- comment {comment.get('id')}  {author}"
+        f"  {_format_iso(comment.get('created_on'))}{where}"
+    ]
+    for row in (comment.get("content") or {}).get("raw", "").strip().splitlines():
+        lines.append(f"{indent}{row}" if row else "")
+    return lines
+
+
+def format_pr_comments(comments):
+    """Root comments first, each followed by its replies.
+
+    A comment whose parent was deleted drops out of the tree, so anything whose parent is
+    not in the fetched set prints as a root rather than disappearing.
+    """
+    by_parent = {}
+    for comment in comments:
+        by_parent.setdefault((comment.get("parent") or {}).get("id"), []).append(comment)
+    known = {comment.get("id") for comment in comments}
+
+    lines = []
+    for comment in comments:
+        if (comment.get("parent") or {}).get("id") in known:
+            continue
+        lines.extend(_comment_lines(comment))
+        pending = list(by_parent.get(comment.get("id"), []))
+        while pending:
+            reply = pending.pop(0)
+            lines.extend(_comment_lines(reply, indent="    "))
+            pending.extend(by_parent.get(reply.get("id"), []))
+    return "\n".join(lines)
+
+
+def format_diffstat(diffstat):
+    lines = []
+    for item in diffstat:
+        path = (item.get("new") or item.get("old") or {}).get("path", "?")
+        lines.append(
+            f"{item.get('lines_added', 0):6d} {item.get('lines_removed', 0):6d}  "
+            f"{item.get('status', ''):<9} {path}"
+        )
+    added = sum(item.get("lines_added", 0) for item in diffstat)
+    removed = sum(item.get("lines_removed", 0) for item in diffstat)
+    lines.extend(["", f"{added:6d} {removed:6d}  total     {len(diffstat)} files"])
+    return "\n".join(lines)
+
+
+def _pull_request_path(config, options):
+    slug = _repository_slug(config, options.repo)
+    return f"/repositories/{slug}/pullrequests/{options.id}"
+
+
+def command_bb_pr(config, options):
+    path = _pull_request_path(config, options)
+    pr = bitbucket_request(config, path)
+    if options.raw:
+        print_json(pr)
+        return
+    print(format_pull_request(pr, bitbucket_pages(config, f"{path}/diffstat?pagelen=100")))
+
+
+def command_bb_comments(config, options):
+    comments = bitbucket_pages(config, f"{_pull_request_path(config, options)}/comments?pagelen=100")
+    if not options.deleted:
+        comments = [comment for comment in comments if not comment.get("deleted")]
+    if options.raw:
+        print_json(comments)
+        return
+    print(format_pr_comments(comments))
+
+
+def command_bb_files(config, options):
+    diffstat = bitbucket_pages(config, f"{_pull_request_path(config, options)}/diffstat?pagelen=100")
+    if options.raw:
+        print_json(diffstat)
+        return
+    print(format_diffstat(diffstat))
+
+
+def command_bb_diff(config, options):
+    payload = bitbucket_request(config, f"{_pull_request_path(config, options)}/diff",
+                                accept="text/plain")
+    text = payload.decode("utf-8", "replace")
+    if options.output:
+        with open(options.output, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(text)
+        print(f"Wrote {options.output} ({len(text.splitlines())} lines)")
+        return
+    sys.stdout.write(text)
+
+
+def command_bb_raw(config, options):
+    if not options.path.startswith("/"):
+        raise SystemExit("bb raw needs a REST path starting with /")
+    print_json(bitbucket_request(config, options.path))
+
+
+# ---------------------------------------------------------------------------
 # Diagnostics and CLI
 # ---------------------------------------------------------------------------
 
@@ -1018,6 +1251,19 @@ def command_whoami(config, options):
             print(f"{label:<12} OK   {name}")
         except SystemExit as error:
             print(f"{label:<12} FAIL {str(error).splitlines()[0]}")
+    _print_bitbucket_state(config)
+
+
+def _print_bitbucket_state(config):
+    if not config.bitbucket_token:
+        print(f"{'bitbucket':<12} SKIP no BITBUCKET_TOKEN")
+        return
+    try:
+        payload = request(config, bitbucket_url(config, "/user"), token=config.bitbucket_token)
+        name = payload.get("display_name") or payload.get("nickname") or "?"
+        print(f"{'bitbucket':<12} OK   {name}  (workspace {config.bitbucket_workspace})")
+    except SystemExit as error:
+        print(f"{'bitbucket':<12} FAIL {str(error).splitlines()[0]}")
 
 
 def command_raw(config, options):
@@ -1127,6 +1373,33 @@ def build_parser():
     raw = subparsers.add_parser("raw", help="GET any REST path and print JSON")
     raw.add_argument("path", metavar="PATH")
     raw.set_defaults(func=command_raw)
+
+    bb = subparsers.add_parser("bb", help="read Bitbucket Cloud pull requests")
+    bb_commands = bb.add_subparsers(dest="bb_command", required=True)
+
+    def add_bb_common(sub):
+        sub.add_argument("id", type=int, metavar="ID", help="pull request id")
+        sub.add_argument("--repo", help="workspace/repo, a clone URL, or a bare repo name")
+        sub.add_argument("--raw", action="store_true", help="print the raw JSON response")
+        return sub
+
+    bb_pr = add_bb_common(bb_commands.add_parser("pr", help="read one pull request"))
+    bb_pr.set_defaults(func=command_bb_pr)
+
+    bb_comments = add_bb_common(bb_commands.add_parser("comments", help="read every comment thread"))
+    bb_comments.add_argument("--deleted", action="store_true", help="keep deleted comments")
+    bb_comments.set_defaults(func=command_bb_comments)
+
+    bb_files = add_bb_common(bb_commands.add_parser("files", help="per-file diffstat"))
+    bb_files.set_defaults(func=command_bb_files)
+
+    bb_diff = add_bb_common(bb_commands.add_parser("diff", help="the unified diff"))
+    bb_diff.add_argument("-o", "--output", help="write the diff here instead of stdout")
+    bb_diff.set_defaults(func=command_bb_diff)
+
+    bb_raw = bb_commands.add_parser("raw", help="GET any Bitbucket REST path and print JSON")
+    bb_raw.add_argument("path", metavar="PATH")
+    bb_raw.set_defaults(func=command_bb_raw)
 
     return parser
 
